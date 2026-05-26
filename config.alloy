@@ -23,22 +23,22 @@
 
 prometheus.scrape "bible_app" {
   targets = [{
-    "__address__" = env("TARGET_URL"),
+    "__address__" = sys.env("TARGET_URL"),
     "job"         = "bible-app-prod",
   }]
   scheme           = "https"
   metrics_path     = "/metrics"
   scrape_interval  = "30s"
-  bearer_token     = env("METRICS_SCRAPE_SECRET")
+  bearer_token     = sys.env("METRICS_SCRAPE_SECRET")
   forward_to       = [prometheus.remote_write.grafana_cloud.receiver]
 }
 
 prometheus.remote_write "grafana_cloud" {
   endpoint {
-    url = env("GRAFANA_CLOUD_URL")
+    url = sys.env("GRAFANA_CLOUD_URL")
     basic_auth {
-      username = env("GRAFANA_CLOUD_USERNAME")
-      password = env("GRAFANA_CLOUD_API_KEY")
+      username = sys.env("GRAFANA_CLOUD_USERNAME")
+      password = sys.env("GRAFANA_CLOUD_API_KEY")
     }
   }
 }
