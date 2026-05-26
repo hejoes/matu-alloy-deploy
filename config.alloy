@@ -1,0 +1,44 @@
+// Grafana Alloy config for the Matu observability stack (G9).
+//
+// Scrapes the bible-app FastAPI service's /metrics endpoint on Railway
+// every 30s, then remote_writes the samples to Grafana Cloud's hosted
+// Prometheus. The scrape is bearer-auth gated by METRICS_SCRAPE_SECRET
+// (the same secret set on the bible-app service — keep them in sync via
+// Railway's cross-service variable reference).
+//
+// Env vars required (all set in Railway → this service → Variables):
+//   TARGET_URL              — bible-app hostname + port, e.g.
+//                             bible-app-production-ec71.up.railway.app:443
+//                             (no scheme, no path — scheme is set below)
+//   METRICS_SCRAPE_SECRET   — bearer token validated by the bible-app
+//                             service's verify_metrics_token dependency
+//   GRAFANA_CLOUD_URL       — remote_write endpoint from Grafana Cloud
+//                             (e.g. https://prometheus-prod-XX-prod-XX-XX.grafana.net/api/prom/push)
+//   GRAFANA_CLOUD_USERNAME  — numeric stack ID (e.g. 3259292)
+//   GRAFANA_CLOUD_API_KEY   — Cloud Access Policy token with metrics:write
+//                             scope (glc_... format)
+//
+// See docs/RUNBOOKS/OBSERVABILITY.md in the bible-app repo for the
+// full bring-up sequence + dashboards spec.
+
+prometheus.scrape "bible_app" {
+  targets = [{
+    "__address__" = env("TARGET_URL"),
+    "job"         = "bible-app-prod",
+  }]
+  scheme           = "https"
+  metrics_path     = "/metrics"
+  scrape_interval  = "30s"
+  bearer_token     = env("METRICS_SCRAPE_SECRET")
+  forward_to       = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = env("GRAFANA_CLOUD_URL")
+    basic_auth {
+      username = env("GRAFANA_CLOUD_USERNAME")
+      password = env("GRAFANA_CLOUD_API_KEY")
+    }
+  }
+}
